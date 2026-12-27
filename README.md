@@ -20,8 +20,11 @@ git clone https://github.com/MarcosProchnow/curso-fullstack-csharp.git
 
 - .NET 10 e VS Code com a extensão C# Dev Kit (aulas 2 e 3).
 - SQL Server 2025 e `sqlcmd` 1.11 ou mais novo, a partir do módulo 4.
+- Node.js 26 (LTS), a partir da aula 71.
 
 Para executar o código de uma aula em C#, entre na pasta do projeto, onde está o arquivo `.csproj`, e digite `dotnet run`.
+
+Nos módulos 5 e 6, o projeto é um só e cresce a cada aula. A pasta da aula traz os arquivos que ela criou ou mudou, no mesmo caminho em que ficam na sua pasta `oficina`.
 
 ## Aulas
 
@@ -95,6 +98,40 @@ Para executar o código de uma aula em C#, entre na pasta do projeto, onde está
 | 50 | [Índices: a primeira noção](aula-50/README.md) |
 | 51 | [Exercício 07: Relatório da oficina em SQL](aula-51/README.md) |
 
+### Módulo 5: API com ASP.NET Core
+
+| Aula | Assunto |
+|---|---|
+| 52 | [O que é uma API](aula-52/README.md) |
+| 53 | [Primeira rota no ar](aula-53/README.md) |
+| 54 | [Entity Framework: ligar classe e tabela](aula-54/README.md) |
+| 55 | [Migrações: o banco acompanha o código](aula-55/README.md) |
+| 56 | [Listar e buscar por código](aula-56/README.md) |
+| 57 | [Filtrar e paginar sem abrir brecha](aula-57/README.md) |
+| 58 | [Cadastrar pela API](aula-58/README.md) |
+| 59 | [Alterar e excluir pela API](aula-59/README.md) |
+| 60 | [Exercício 08: API de peças](aula-60/README.md) |
+| 61 | [DTO: o que entra e o que sai](aula-61/README.md) |
+| 62 | [Validar o que chega](aula-62/README.md) |
+| 63 | [Códigos de erro que ajudam](aula-63/README.md) |
+| 64 | [Estados da ordem: a regra dentro da classe](aula-64/README.md) |
+| 65 | [Serviços e injeção de dependência](aula-65/README.md) |
+| 66 | [Testes de unidade com xUnit](aula-66/README.md) |
+| 67 | [Testes da API com banco de verdade](aula-67/README.md) |
+| 68 | [Exercício 09: API da ordem de serviço](aula-68/README.md) |
+
+### Módulo 6: Base da web
+
+| Aula | Assunto |
+|---|---|
+| 69 | [HTML: a estrutura da página](aula-69/README.md) |
+| 70 | [CSS: organizar a tela](aula-70/README.md) |
+| 71 | [JavaScript para quem já sabe C#](aula-71/README.md) |
+| 72 | [Listas e objetos em JavaScript](aula-72/README.md) |
+| 73 | [Esperar a resposta: async e fetch](aula-73/README.md) |
+| 74 | [TypeScript: tipos também na tela](aula-74/README.md) |
+| 75 | [Exercício 10: Página de clientes sem framework](aula-75/README.md) |
+
 ## Exercícios
 
 Cada pasta tem o enunciado, o ponto de partida (`inicial`) e os casos de teste (`testes`).
@@ -108,6 +145,9 @@ Cada pasta tem o enunciado, o ponto de partida (`inicial`) e os casos de teste (
 | 05 | [Relatório da oficina no terminal](exercicios/05-relatorio-da-oficina/README.md) | 37 |
 | 06 | [Consultas do balcão](exercicios/06-consultas-do-balcao/README.md) | 45 |
 | 07 | [Relatório da oficina em SQL](exercicios/07-relatorio-em-sql/README.md) | 51 |
+| 08 | [API de peças](exercicios/08-api-de-pecas/README.md) | 60 |
+| 09 | [API da ordem de serviço](exercicios/09-api-da-ordem/README.md) | 68 |
+| 10 | [Página de clientes sem framework](exercicios/10-pagina-sem-framework/README.md) | 75 |
 
 As soluções não estão aqui, de propósito: tente resolver e use os casos de teste para saber se acertou.
 

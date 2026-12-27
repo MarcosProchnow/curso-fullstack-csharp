@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Exemplo do acontecimento input</title>
+  </head>
+  <body>
+    <label for="campo">Digite</label>
+    <input id="campo" />
+    <p id="eco"></p>
+    <script type="module">
+      const campo = document.querySelector('#campo')
+      const eco = document.querySelector('#eco')
+      campo.addEventListener('input', () => {
+        eco.textContent = campo.value
+      })
+    </script>
+  </body>
+</html>

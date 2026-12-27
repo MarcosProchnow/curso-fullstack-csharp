@@ -1,0 +1,69 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #1b2a30;
+  background: #f3f5f4;
+}
+
+h1 {
+  margin: 0;
+  padding: 12px 24px;
+  font-size: 1.2rem;
+  color: #fff;
+  background: #1b2a30;
+  border-bottom: 4px solid #f0b429;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* rótulo em uma coluna, campo na outra */
+form {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #87979b;
+  border-radius: 6px;
+}
+
+button {
+  grid-column: 2;
+  justify-self: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 16px;
+  color: #fff;
+  background: #0f5c66;
+  border: 0;
+  border-radius: 6px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+th, td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #d5dcda;
+}
+
+/* no celular, o rótulo fica em cima do campo */
+@media (max-width: 560px) {
+  form { grid-template-columns: 1fr; }
+  button { grid-column: 1; }
+}

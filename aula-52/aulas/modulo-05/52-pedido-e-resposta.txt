@@ -1,0 +1,22 @@
+O PEDIDO que o navegador envia
+------------------------------
+GET /api/clientes/1 HTTP/1.1            o verbo diz a ação, e o caminho diz sobre o quê
+Host: localhost:5080
+Accept: application/json                quero a resposta em JSON
+
+
+A RESPOSTA da API
+-----------------
+HTTP/1.1 200 OK                         200: deu certo
+Content-Type: application/json
+
+{ "id": 1, "nome": "Ana Exemplo", "telefone": "11900000001", "email": "ana@exemplo.test" }
+
+
+OS VERBOS                               OS CÓDIGOS
+GET     buscar                          200  deu certo
+POST    cadastrar                       201  foi criado
+PUT     alterar                         400  o pedido tem dado inválido
+DELETE  excluir                         404  não existe
+                                        409  conflito com uma regra
+                                        500  a falha é do servidor

@@ -1,0 +1,5 @@
+[
+  { "id": 1, "nome": "Ana Exemplo", "telefone": "(11) 90000-0001" },
+  { "id": 2, "nome": "José Modelo", "telefone": "(11) 90000-0002" },
+  { "id": 3, "nome": "Clara Teste", "telefone": "(11) 3000-0003" }
+]

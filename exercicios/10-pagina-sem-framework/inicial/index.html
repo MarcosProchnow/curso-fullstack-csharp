@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clientes | Oficina Modelo</title>
+    <script type="module" src="script.js"></script>
+  </head>
+  <body>
+    <h1>Clientes</h1>
+    <label for="filtro">Buscar por nome</label>
+    <input id="filtro" type="search" />
+    <p id="situacao" role="status">Carregando…</p>
+    <table>
+      <thead>
+        <tr><th scope="col">Nome</th><th scope="col">Telefone</th></tr>
+      </thead>
+      <tbody id="linhas"></tbody>
+    </table>
+  </body>
+</html>
