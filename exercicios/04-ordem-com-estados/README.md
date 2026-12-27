@@ -35,4 +35,8 @@ Os métodos `Conferir`, `Aceita`, `Recusa`, `Fazer` e `Criar` já estão prontos
 - [ ] compila sem avisos;
 - [ ] os 19 casos passam;
 - [ ] o estado só muda pelos métodos da classe;
-- [ ] apagar qualquer regra faz algum caso falhar.
+- [ ] ao apagar uma regra, algum caso falha. Se nenhum falhar, falta um teste: escreva esse caso.
+
+## Desafio
+
+Os 19 casos não conferem duas coisas: qual das duas exceções foi lançada (regra 5) e se o motivo do cancelamento ficou guardado. Escreva os casos que faltam.

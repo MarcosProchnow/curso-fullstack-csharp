@@ -10,7 +10,7 @@ Um código que compila, tem testes e passa em todos eles, e mesmo assim está er
 - O que a regra diz que o código não diz?
 - Qual dado real pode ser diferente do exemplo?
 
-O código é um projeto à parte, e está nesta pasta. O resultado esperado de um teste vem da regra, nunca do código.
+O código é um projeto à parte, na pasta aula-100 do repositório do curso: https://github.com/MarcosProchnow/curso-fullstack-csharp/tree/main/aula-100 O resultado esperado de um teste vem da regra, nunca do código.
 
 ## Arquivos da aula
 

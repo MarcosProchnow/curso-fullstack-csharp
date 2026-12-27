@@ -1,7 +1,16 @@
 {
   "permissions": {
-    "allow": ["Bash(git status)", "Bash(git diff *)", "Bash(git log *)"],
-    "ask": ["Bash(git push *)", "Bash(docker compose down *)", "mcp__claude-vscode__getTerminalCommands"],
+    "allow": [
+      "Bash(npm test --prefix oficina-web)",
+      "PowerShell(npm test --prefix oficina-web)"
+    ],
+    "ask": [
+      "mcp__claude-vscode__getTerminalCommands",
+      "Bash(git push *)",
+      "PowerShell(git push *)",
+      "Bash(docker compose down *)",
+      "PowerShell(docker compose down *)"
+    ],
     "deny": ["Read(./.env)", "Edit(./.env)"]
   }
 }

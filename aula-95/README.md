@@ -14,6 +14,10 @@ claude --permission-mode manual
 "defaultMode": "default"
 ```
 
+**Por que cada comando aparece duas vezes?** No Windows, o Claude Code pode usar o PowerShell, e a regra escrita para o Bash não vale para ele.
+
+**Cuidado com o asterisco no fim:** Bash(git diff *) parece só leitura, mas git diff com a opção --output grava um arquivo. Prefira o comando inteiro.
+
 A regra não é um cofre: senha de verdade fica fora da pasta do projeto.
 
 As respostas da IA mostradas nesta aula são reais, com a espera cortada. A sua será diferente, mesmo com o pedido igual.

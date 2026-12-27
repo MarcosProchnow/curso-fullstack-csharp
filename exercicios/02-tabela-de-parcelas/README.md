@@ -47,3 +47,7 @@ Soma: R$ 100,00
 - [ ] os casos de teste batem;
 - [ ] a soma vem das parcelas, e não do total digitado;
 - [ ] nenhuma resposta errada encerra o programa.
+
+## Desafio
+
+Digite 3 parcelas a partir de 31/12/9999. A data existe, mas não há mês seguinte no calendário do C#, e o programa para com erro. Recuse os anos acima de 2100, com uma mensagem própria.

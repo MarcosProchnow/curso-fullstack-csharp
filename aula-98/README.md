@@ -24,6 +24,8 @@ npm run build --prefix oficina-web
 - Que teste prova que ficou pronto?
 - Instala alguma coisa nova?
 
+**O modo de planejar não é uma trava:** ele não edita antes do seu sim, mas um comando de investigação ainda pode mudar alguma coisa. No fim, confira com git status.
+
 As respostas da IA mostradas nesta aula são reais, com a espera cortada. A sua será diferente, mesmo com o pedido igual.
 
 ## Antes de copiar

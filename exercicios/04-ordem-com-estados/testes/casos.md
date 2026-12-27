@@ -24,4 +24,4 @@ São 19 casos. Os casos 1, 2, 3 e 5 já estão no `Program.cs`. Em toda recusa, 
 | 18 | cancelada | recusa concluir | continua Cancelada, com os mesmos itens |
 | 19 | cancelada | recusa cancelar | continua Cancelada, com os mesmos itens |
 
-A prova final: apague uma das suas regras e execute. Algum caso precisa falhar. Depois, desfaça a mudança.
+A prova final: apague uma das suas regras e execute. Algum caso precisa falhar. Se nenhum falhar, falta um teste: escreva esse caso. Depois, desfaça a mudança.

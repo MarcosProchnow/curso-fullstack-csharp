@@ -13,6 +13,8 @@ dotnet ef database update --project api
 
 **Um defeito foi colocado de propósito** nesta aula, para mostrar o teste que percebe. Desfaça com git restore, como no vídeo.
 
+**Sobre o comando da revisão:** no vídeo, a licença é Bash(git diff *). Para repetir em casa, prefira Bash(git diff), sem o asterisco: com a opção --output, o git diff grava um arquivo.
+
 No Windows, use os comandos da aula 67 no lugar do ./testar.sh.
 
 As respostas da IA mostradas nesta aula são reais, com a espera cortada. A sua será diferente, mesmo com o pedido igual.
