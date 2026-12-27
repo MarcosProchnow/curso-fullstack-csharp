@@ -1,0 +1,15 @@
+USE OficinaEstudo;
+GO
+
+ALTER TABLE Clientes
+ADD CONSTRAINT PK_Clientes PRIMARY KEY (Id);
+
+ALTER TABLE Veiculos
+ADD CONSTRAINT PK_Veiculos PRIMARY KEY (Id);
+
+ALTER TABLE Veiculos
+ADD CONSTRAINT UQ_Veiculos_Placa UNIQUE (Placa);
+
+ALTER TABLE Veiculos
+ADD CONSTRAINT FK_Veiculos_Clientes
+FOREIGN KEY (ClienteId) REFERENCES Clientes (Id);

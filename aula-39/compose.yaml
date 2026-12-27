@@ -1,0 +1,21 @@
+name: oficina
+
+services:
+  banco:
+    image: mcr.microsoft.com/mssql/server:2025-CU11-GDR1-ubuntu-24.04
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SENHA_BANCO:?preencha o .env}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    ports: ["127.0.0.1:14330:1433"]
+    volumes: ["dados:/var/opt/mssql"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+volumes:
+  dados:
