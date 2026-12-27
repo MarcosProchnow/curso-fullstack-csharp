@@ -301,3 +301,8 @@ As resoluções comentadas estão no curso da Udemy. Tente antes: os casos de te
 Nenhuma senha de verdade está neste repositório: as dos testes são inventadas. O arquivo `.env.exemplo` mostra os nomes que você preenche no seu `.env`, que nunca vai para o Git.
 
 A oficina, os clientes, os telefones e as placas são fictícios.
+
+## Licença
+
+- **Código:** [licença MIT](LICENSE). Pode usar, mudar e pôr no seu projeto, inclusive comercial, mantendo o aviso da licença.
+- **Textos, enunciados e imagens:** [direitos reservados](LICENCA-TEXTOS.md), com uso livre para o seu estudo. Para publicar em outro curso, livro ou site, peça autorização.
