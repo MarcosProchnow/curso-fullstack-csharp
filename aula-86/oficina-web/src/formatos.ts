@@ -1,0 +1,15 @@
+import type { Estado } from './tipos.ts'
+
+/** "2027-03-10" vira "10/03/2027". Não usa Date, para o fuso não trocar o dia. */
+export const data = (texto: string) => texto.split('-').reverse().join('/')
+
+export const numeroDaOrdem = (id: number) => `OS ${String(id).padStart(6, '0')}`
+
+export const telefone = (t: string) => t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
+
+export const nomeDoEstado: Record<Estado, string> = {
+  Aberta: 'Aberta',
+  Aprovada: 'Aprovada',
+  Concluida: 'Concluída',
+  Cancelada: 'Cancelada',
+}

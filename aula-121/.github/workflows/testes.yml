@@ -1,0 +1,44 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Criar senhas só para esta execução
+        run: |
+          while IFS= read -r linha; do
+            case "$linha" in SENHA_*=) echo "${linha}Aa1-$(openssl rand -hex 14)" ;; esac
+          done < .env.exemplo > .env
+      - name: Testar a API com SQL Server
+        run: ./testar.sh
+
+  tela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: oficina-web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: oficina-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

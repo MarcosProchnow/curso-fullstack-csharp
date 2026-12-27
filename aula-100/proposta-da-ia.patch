@@ -1,0 +1,30 @@
+diff --git a/Oficina.Testes/GarantiaTestes.cs b/Oficina.Testes/GarantiaTestes.cs
+index 8f5d9c5..5d00fa8 100644
+--- a/Oficina.Testes/GarantiaTestes.cs
++++ b/Oficina.Testes/GarantiaTestes.cs
+@@ -3,4 +3,12 @@ namespace Oficina.Testes;
+ public class GarantiaTestes
+ {
+     static readonly DateTime Entrega = new(2027, 3, 10, 9, 0, 0);
++
++    [Fact]
++    public void Aceita_retorno_com_30_dias() =>
++        Assert.True(Garantia.EstaValida(Entrega, Entrega.AddDays(30)));
++
++    [Fact]
++    public void Recusa_retorno_com_120_dias() =>
++        Assert.False(Garantia.EstaValida(Entrega, Entrega.AddDays(120)));
+ }
+diff --git a/Oficina/Garantia.cs b/Oficina/Garantia.cs
+index be1e529..3d053fb 100644
+--- a/Oficina/Garantia.cs
++++ b/Oficina/Garantia.cs
+@@ -5,6 +5,7 @@ public static class Garantia
+     // Regra: 90 dias a partir da entrega. O último dia ainda vale.
+     public static bool EstaValida(DateTime entrega, DateTime retorno)
+     {
+-        throw new NotImplementedException();
++        var dias = (retorno - entrega).TotalDays;
++        return dias < 90;
+     }
+ }

@@ -1,0 +1,22 @@
+# Modelo de dados
+
+```mermaid
+erDiagram
+    Clientes ||--o{ Veiculos : tem
+    Veiculos ||--o{ Ordens : recebe
+    Ordens ||--o{ ItensOrdem : contem
+    Servicos |o--o{ ItensOrdem : "pode ser"
+    Pecas |o--o{ ItensOrdem : "pode ser"
+    Usuarios |o--o{ Ordens : aprova
+```
+
+| Escolha | Motivo |
+|---|---|
+| O item guarda a descrição e o preço | mudar o cadastro não pode mudar uma ordem antiga |
+| O item é de um serviço ou de uma peça, nunca dos dois | o banco confere com uma restrição |
+| A ordem guarda subtotal, desconto e total | o valor aprovado não muda se a regra do desconto mudar |
+| O estado é um texto com valores conhecidos | dá para ler a tabela sem uma legenda |
+| As datas têm fuso | o servidor pode estar em outro fuso, e o mês é o de Brasília |
+| Nada é apagado em cascata | excluir um cliente não pode sumir com o histórico |
+
+A tabela de usuários entra na aula 113, com o login. Na aula 127, ela ganha duas colunas: `Ativo`, porque ninguém é excluído, e `VersaoDaSessao`, que muda junto com o acesso e encerra a sessão aberta.

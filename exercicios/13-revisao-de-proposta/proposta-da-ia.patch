@@ -1,0 +1,119 @@
+diff --git a/api/Dominio/Garantia.cs b/api/Dominio/Garantia.cs
+new file mode 100644
+--- /dev/null
++++ b/api/Dominio/Garantia.cs
+@@ -0,0 +1,16 @@
++namespace Oficina.Dominio;
++
++/// <summary>90 dias corridos a partir da entrega. O último dia vale inteiro, e a hora não conta.</summary>
++public static class Garantia
++{
++    public const int Dias = 90;
++
++    public static DateOnly ValidaAte(DateOnly entrega) => entrega.AddDays(Dias);
++
++    public static bool EstaValida(DateOnly entrega, DateOnly retorno)
++    {
++        if (retorno < entrega)
++            throw new DadoInvalidoException("retorno", "O retorno não pode ser anterior à entrega.");
++        return retorno <= ValidaAte(entrega);
++    }
++}
+diff --git a/api/Rotas/OrdensRotas.cs b/api/Rotas/OrdensRotas.cs
+--- a/api/Rotas/OrdensRotas.cs
++++ b/api/Rotas/OrdensRotas.cs
+@@ -23,7 +23,9 @@
+ 
+ public record OrdemResposta(int Id, EstadoOrdem Estado, string Problema, VeiculoResposta Veiculo,
+     DateTimeOffset AbertaEm, DateOnly PrevisaoEntrega, bool Atrasada,
+-    DateTimeOffset? ConcluidaEm, DateTimeOffset? CanceladaEm, string? MotivoCancelamento);
++    DateTimeOffset? ConcluidaEm, DateOnly? GarantiaAte, DateTimeOffset? CanceladaEm, string? MotivoCancelamento);
++
++public record GarantiaResposta(DateOnly Retorno, DateOnly ValidaAte, bool Valida);
+ 
+ public static class OrdensRotas
+ {
+@@ -86,6 +88,16 @@
+             return await RespostaAsync(id, banco, relogio);
+         });
+ 
++        rotas.MapGet("/{id:int}/garantia", async (int id, DateOnly? retorno, Banco banco, Relogio relogio) =>
++        {
++            var ordem = await banco.Ordens.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id)
++                ?? throw new NaoEncontradoException("Ordem não encontrada.");
++            if (ordem.ConcluidaEm is not { } conclusao)
++                throw new RegraVioladaException("A garantia começa quando a ordem é concluída.");
++            var entrega = DateOnly.FromDateTime(conclusao.UtcDateTime);
++            var dia = retorno ?? relogio.Hoje;
++            return new GarantiaResposta(dia, Garantia.ValidaAte(entrega), Garantia.EstaValida(entrega, dia));
++        });
+     }
+ 
+     static async Task<OrdemResposta> RespostaAsync(int id, Banco banco, Relogio relogio)
+@@ -99,7 +111,7 @@
+         return new OrdemResposta(o.Id, o.Estado, o.Problema,
+             new VeiculoResposta(v.Id, v.ClienteId, v.Cliente!.Nome, v.Placa, v.Marca, v.Modelo, v.Ano),
+             o.AbertaEm, o.PrevisaoEntrega, atrasada,
+-            o.ConcluidaEm,
++            o.ConcluidaEm, o.ConcluidaEm is { } c ? Garantia.ValidaAte(DateOnly.FromDateTime(c.UtcDateTime)) : null,
+             o.CanceladaEm, o.MotivoCancelamento);
+     }
+ }
+diff --git a/testes/ApiDeTeste.cs b/testes/ApiDeTeste.cs
+--- a/testes/ApiDeTeste.cs
++++ b/testes/ApiDeTeste.cs
+@@ -124,5 +124,14 @@
+ 
+     protected async Task<JsonNode> BuscarAsync(string caminho) => (await EsperarAsync(200, Http.GetAsync($"/api/{caminho}")))!;
+ 
++    /// <summary>Abre, aprova e conclui.</summary>
++    protected async Task<int> OrdemConcluidaAsync()
++    {
++        var ordem = await AbrirOrdemAsync(previsao: "2027-12-31");
++        await EsperarAsync(200, AprovarAsync(Http, ordem));
++        await EsperarAsync(200, ConcluirAsync(Http, ordem));
++        return ordem;
++    }
++
+     protected static string? Erro(JsonNode? corpo, string campo) => (string?)corpo!["errors"]?[campo]?[0];
+ }
+diff --git a/testes/OrdensTestes.cs b/testes/OrdensTestes.cs
+--- a/testes/OrdensTestes.cs
++++ b/testes/OrdensTestes.cs
+@@ -79,4 +79,15 @@
+         Assert.Equal(("Cancelada", "Orçamento recusado"), ((string)o["estado"]!, (string)o["motivoCancelamento"]!));
+     }
+ 
++    [Fact, Trait("Regra", "R8.1"), Trait("Regra", "R8.2"), Trait("Regra", "R8.3")]
++    public async Task Ordem_concluida_mostra_a_garantia()
++    {
++        Horario("2027-03-10T14:00:00-03:00");
++        var ordem = await OrdemConcluidaAsync();
++        Assert.Equal("2027-06-08", (string?)(await BuscarAsync($"ordens/{ordem}"))["garantiaAte"]);
++        Assert.True((bool)(await BuscarAsync($"ordens/{ordem}/garantia?retorno=2027-06-08"))["valida"]!);
++        Assert.False((bool)(await BuscarAsync($"ordens/{ordem}/garantia?retorno=2027-06-09"))["valida"]!);
++        Assert.NotNull(Erro(await EsperarAsync(400, Http.GetAsync($"/api/ordens/{ordem}/garantia?retorno=2027-03-09")), "retorno"));
++        await EsperarAsync(409, Http.GetAsync($"/api/ordens/{await AbrirOrdemAsync()}/garantia"));
++    }
+ }
+diff --git a/testes/RegrasTestes.cs b/testes/RegrasTestes.cs
+--- a/testes/RegrasTestes.cs
++++ b/testes/RegrasTestes.cs
+@@ -6,6 +6,17 @@
+ public class RegrasTestes
+ {
+     static readonly DateTimeOffset Agora = DateTimeOffset.Parse("2027-03-10T09:00:00-03:00");
++
++    [Theory, Trait("Regra", "R8.1")]
++    [InlineData("2027-03-10", true)]
++    [InlineData("2027-06-08", true)]
++    [InlineData("2027-06-09", false)]
++    public void Garantia_vale_ate_o_ultimo_dia(string retorno, bool valida) =>
++        Assert.Equal(valida, Garantia.EstaValida(new DateOnly(2027, 3, 10), DateOnly.Parse(retorno)));
++
++    [Fact, Trait("Regra", "R8.3")]
++    public void Garantia_recusa_retorno_antes_da_entrega() =>
++        Assert.Throws<DadoInvalidoException>(() => Garantia.EstaValida(new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 9)));
+ 
+     [Theory, Trait("Regra", "R2.2")]
+     [InlineData("abc-1234", true, "ABC1234")]

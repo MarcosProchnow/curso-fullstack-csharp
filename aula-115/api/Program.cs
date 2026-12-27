@@ -1,0 +1,80 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Oficina.Dados;
+using Oficina.Dominio;
+using Oficina.Regras;
+using Oficina.Rotas;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+builder.Services.AddDbContext<Banco>(o => o.UseSqlServer(config.GetConnectionString("Oficina")));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Relogio>();
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AddScoped<GerenciadorDeOrdens>();
+builder.Services.AddScoped<Acesso>();
+
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddValidation();
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = c =>
+{
+    // o nome do campo sai como no JSON que a tela enviou: "nome", e não "Nome"
+    if (c.ProblemDetails is HttpValidationProblemDetails validacao)
+        validacao.Errors = validacao.Errors.ToDictionary(e => JsonNamingPolicy.CamelCase.ConvertName(e.Key), e => e.Value);
+    c.ProblemDetails.Title = c.ProblemDetails switch
+    {
+        HttpValidationProblemDetails => "Confira os campos.",
+        { Status: 401, Title: "Unauthorized" or null } => "Entre no sistema para continuar.",
+        { Status: 404, Title: "Not Found" or null } => "Endereço não encontrado.",
+        _ => c.ProblemDetails.Title
+    };
+});
+builder.Services.AddExceptionHandler<TratadorDeErros>();
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+{
+    o.Cookie.Name = "oficina";
+    o.Cookie.HttpOnly = true;                    // o JavaScript da página não lê
+    o.Cookie.SameSite = SameSiteMode.Strict;     // outro site não consegue usar a sessão
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    o.SlidingExpiration = false;
+    o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorization();
+
+if (config["OrigemDaTela"] is { Length: > 0 } origem)
+    builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origem).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+
+var app = builder.Build();
+
+if (args.Contains("instalar"))
+{
+    await Instalacao.ExecutarAsync(app.Services, config);
+    return;
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (config["OrigemDaTela"] is { Length: > 0 }) app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var api = app.MapGroup("/api");
+api.MapGet("/saude", () => new { situacao = "ok" });
+api.MapearSessao();
+api.MapearClientes();
+api.MapearVeiculos();
+api.MapearServicos();
+api.MapearPecas();
+api.MapearOrdens();
+
+app.Run();
+
+public partial class Program;

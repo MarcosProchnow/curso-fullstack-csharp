@@ -1,0 +1,7 @@
+.env
+.git
+**/bin
+**/obj
+oficina-web
+testes
+api/Properties

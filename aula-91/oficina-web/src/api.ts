@@ -1,0 +1,40 @@
+const BASE = import.meta.env.VITE_API ?? ''
+
+export class ErroDaApi extends Error {
+  codigo: number
+  campos: Record<string, string>
+
+  constructor(codigo: number, mensagem: string, campos: Record<string, string> = {}) {
+    super(mensagem)
+    this.codigo = codigo
+    this.campos = campos
+  }
+}
+
+type Opcoes = { metodo?: 'GET' | 'POST' | 'PUT' | 'DELETE'; corpo?: unknown; sinal?: AbortSignal }
+
+export async function chamar<T>(caminho: string, { metodo = 'GET', corpo, sinal }: Opcoes = {}): Promise<T> {
+  let resposta: Response
+  try {
+    resposta = await fetch(`${BASE}/api${caminho}`, {
+      method: metodo,
+      headers: corpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      signal: sinal,
+    })
+  } catch (erro) {
+    if (sinal?.aborted) throw erro
+    throw new ErroDaApi(0, 'O servidor não respondeu. Confira a conexão e tente de novo.')
+  }
+
+  const dados = await resposta.json().catch(() => null)
+  if (resposta.ok) return dados as T
+
+  const campos: Record<string, string> = {}
+  for (const [campo, mensagens] of Object.entries((dados?.errors ?? {}) as Record<string, string[]>)) campos[campo] = mensagens[0]
+  throw new ErroDaApi(resposta.status, dados?.title ?? 'Algo deu errado. Tente de novo em instantes.', campos)
+}
+
+export function mensagemDe(erro: unknown): string {
+  return erro instanceof Error ? erro.message : 'Algo deu errado. Tente de novo em instantes.'
+}

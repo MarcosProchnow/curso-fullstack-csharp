@@ -1,0 +1,178 @@
+import { screen, waitFor } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { abrir, atendente, gerente, ordem, pagina, simularApi } from './testes.apoio.tsx'
+
+const ana = { id: 1, nome: 'Ana Exemplo', telefone: '11900000001', email: null }
+const filtro = { id: 9, codigo: 'F1', nome: 'Filtro', preco: 38.5, estoque: 2, estoqueMinimo: 4, repor: true }
+
+test('sem sessão mostra o login, e a senha errada mostra a mensagem da API', async () => {
+  let entrou = false
+  simularApi({
+    'GET /sessao': { codigo: 401, corpo: { title: 'Entre no sistema para continuar.' } },
+    'POST /sessao': (corpo) => {
+      entrou = (corpo as { senha: string }).senha === 'certa'
+      return entrou ? { corpo: atendente } : { codigo: 401, corpo: { title: 'Usuário ou senha inválidos.' } }
+    },
+    'GET /ordens': { corpo: pagina([]) },
+  })
+  const usuario = abrir('/')
+  await usuario.type(await screen.findByLabelText('Usuário'), 'maria')
+  await usuario.type(screen.getByLabelText('Senha'), 'errada{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
+  expect(screen.getByLabelText('Senha')).toHaveValue('')
+  await usuario.type(screen.getByLabelText('Senha'), 'certa{Enter}')
+  expect(await screen.findByRole('heading', { name: 'Ordens de serviço' })).toBeInTheDocument()
+})
+
+test('sair encerra a sessão', async () => {
+  const pedidos = simularApi({ 'GET /sessao': { corpo: atendente }, 'GET /ordens': { corpo: pagina([]) }, 'DELETE /sessao': { codigo: 204 } })
+  const usuario = abrir('/ordens')
+  await usuario.click(await screen.findByRole('button', { name: 'Sair' }))
+  expect(await screen.findByLabelText('Usuário')).toBeInTheDocument()
+  expect(pedidos.map((p) => p.rota)).toContain('DELETE /sessao')
+})
+
+test('lista passa por carregando, erro, tentar de novo e vazia', async () => {
+  let falhar = true
+  simularApi({ 'GET /sessao': { corpo: atendente }, 'GET /clientes': () => (falhar ? 'sem rede' : { corpo: pagina([]) }) })
+  const usuario = abrir('/clientes')
+  expect(screen.getByRole('status')).toHaveTextContent('Carregando')
+  expect(await screen.findByRole('alert')).toHaveTextContent('O servidor não respondeu')
+  falhar = false
+  await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await screen.findByText('Nenhum registro por aqui ainda.')).toBeInTheDocument()
+})
+
+test('busca e páginas chegam à API', async () => {
+  const pedidos = simularApi({ 'GET /sessao': { corpo: atendente }, 'GET /clientes': (_, busca) => ({ corpo: pagina([ana], 45, busca.includes('pagina=2') ? 2 : 1) }) })
+  const usuario = abrir('/clientes')
+  await usuario.type(await screen.findByRole('searchbox', { name: 'Buscar por nome' }), 'ana{Enter}')
+  await waitFor(() => expect(pedidos.at(-1)!.rota).toBe('GET /clientes?busca=ana'))
+  await usuario.click(await screen.findByRole('button', { name: 'Próxima' }))
+  expect(await screen.findByText('Página 2 de 3')).toBeInTheDocument()
+  expect(pedidos.at(-1)!.rota).toContain('pagina=2')
+})
+
+test('erro da API aparece ligado ao campo, e o cadastro funciona só com o teclado', async () => {
+  let certo = false
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: atendente },
+    'GET /clientes': { corpo: pagina([]) },
+    'POST /clientes': () =>
+      certo ? { codigo: 201, corpo: ana } : { codigo: 400, corpo: { title: 'Confira os campos.', errors: { telefone: ['Informe o telefone com DDD: 10 ou 11 números.'] } } },
+  })
+  const usuario = abrir('/clientes')
+  await usuario.click(await screen.findByRole('button', { name: 'Novo cliente' }))
+  expect(screen.getByLabelText('Nome')).toHaveFocus()
+  await usuario.keyboard('Ana Exemplo{Tab}123{Enter}')
+  const telefone = await screen.findByLabelText('Telefone')
+  await waitFor(() => expect(telefone).toBeInvalid())
+  expect(telefone).toHaveAccessibleDescription('Informe o telefone com DDD: 10 ou 11 números.')
+  expect(screen.getByLabelText('Nome')).toHaveValue('Ana Exemplo') // não perde o que foi digitado
+  certo = true
+  await usuario.clear(telefone)
+  await usuario.type(telefone, '11900000001{Enter}')
+  expect(await screen.findByText('Cadastro salvo.')).toBeInTheDocument()
+  expect(pedidos.filter((p) => p.rota === 'POST /clientes').at(-1)!.corpo).toMatchObject({ nome: 'Ana Exemplo', telefone: '11900000001' })
+})
+
+test('excluir pede confirmação e mostra a recusa da API', async () => {
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: atendente },
+    'GET /clientes': { corpo: pagina([ana]) },
+    'DELETE /clientes/1': { codigo: 409, corpo: { title: 'Este cliente tem veículo cadastrado e não pode ser excluído.' } },
+  })
+  const usuario = abrir('/clientes')
+  await usuario.click(await screen.findByRole('button', { name: 'Excluir Ana Exemplo' }))
+  expect(pedidos.some((p) => p.rota.startsWith('DELETE'))).toBe(false)
+  await usuario.click(screen.getByRole('button', { name: 'Sim, excluir' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('tem veículo cadastrado')
+  expect(screen.getByText('Ana Exemplo')).toBeInTheDocument()
+})
+
+test('código de peça repetido mostra a recusa e mantém o que foi digitado', async () => {
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: gerente },
+    'GET /pecas': { corpo: pagina([]) },
+    'POST /pecas': { codigo: 409, corpo: { title: 'O código F1 já está cadastrado.' } },
+  })
+  const usuario = abrir('/pecas')
+  await usuario.click(await screen.findByRole('button', { name: 'Nova peça' }))
+  await usuario.type(screen.getByLabelText('Código'), 'F1')
+  await usuario.type(screen.getByLabelText('Nome'), 'Filtro')
+  await usuario.type(screen.getByLabelText('Preço'), '38,50{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('já está cadastrado')
+  expect(screen.getByLabelText('Nome')).toHaveValue('Filtro')
+  expect(pedidos.at(-1)).toMatchObject({ rota: 'POST /pecas', corpo: { codigo: 'F1', preco: 38.5 } })
+})
+
+test('gerente dá entrada de peça e edita sem mexer no estoque', async () => {
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: gerente },
+    'GET /pecas': { corpo: pagina([filtro]) },
+    'POST /pecas/9/entradas': { corpo: filtro },
+  })
+  const usuario = abrir('/pecas')
+  await usuario.click(await screen.findByRole('button', { name: 'Entrada de Filtro' }))
+  await usuario.type(screen.getByLabelText('Quantidade que chegou'), '6{Enter}')
+  await waitFor(() => expect(pedidos.find((p) => p.rota === 'POST /pecas/9/entradas')?.corpo).toEqual({ quantidade: 6 }))
+  await usuario.click(await screen.findByRole('button', { name: 'Editar Filtro' }))
+  expect(screen.queryByLabelText('Estoque inicial')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Preço')).toHaveValue('38,50')
+})
+
+test('avisa a falta de peça antes de aprovar', async () => {
+  const falta = ordem()
+  falta.itens[0] = { ...falta.itens[0], estoque: 1, falta: true }
+  simularApi({ 'GET /sessao': { corpo: atendente }, 'GET /ordens/7': { corpo: falta }, 'GET /servicos': { corpo: pagina([]) } })
+  abrir('/ordens/7')
+  expect(await screen.findByText(/Falta peça para aprovar: Pastilha \(precisa de 2, há 1\)/)).toBeInTheDocument()
+})
+
+test('aprova com quem autorizou e o meio', async () => {
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: atendente },
+    'GET /ordens/7': { corpo: ordem() },
+    'GET /servicos': { corpo: pagina([]) },
+    'POST /ordens/7/aprovacao': {
+      corpo: ordem({ estado: 'Aprovada', autorizadaPor: 'José Modelo', meioAprovacao: 'Telefone', aprovadaEm: '2027-03-11T12:00:00+00:00' }),
+    },
+  })
+  const usuario = abrir('/ordens/7')
+  await usuario.click(await screen.findByRole('button', { name: 'Aprovar orçamento' }))
+  await usuario.selectOptions(screen.getByLabelText('Como autorizou'), 'Telefone')
+  await usuario.click(screen.getByRole('button', { name: 'Confirmar aprovação' }))
+  expect(await screen.findByText(/José Modelo, por telefone, em 11\/03\/2027/)).toBeInTheDocument()
+  expect(pedidos.find((p) => p.rota.startsWith('POST'))?.corpo).toEqual({ autorizadaPor: 'José Modelo', meio: 'Telefone' })
+  expect(screen.queryByRole('form', { name: 'Incluir item' })).not.toBeInTheDocument() // itens travados
+})
+
+test('conflito mostra o motivo e busca a ordem de novo', async () => {
+  let vezes = 0
+  simularApi({
+    'GET /sessao': { corpo: gerente },
+    'GET /ordens/7': () => ({ corpo: ++vezes === 1 ? ordem({ estado: 'Aprovada' }) : ordem({ estado: 'Concluida', concluidaEm: '2027-03-10T15:00:00+00:00', garantiaAte: '2027-06-08' }) }),
+    'POST /ordens/7/cancelamento': { codigo: 409, corpo: { title: 'A ordem está concluída e não muda mais.' } },
+  })
+  const usuario = abrir('/ordens/7')
+  await usuario.click(await screen.findByRole('button', { name: 'Cancelar ordem' }))
+  await usuario.type(screen.getByLabelText('Motivo'), 'Desistiu{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('A ordem está concluída')
+  expect(await screen.findByText('08/06/2027')).toBeInTheDocument()
+})
+
+test('quantidade recusada volta ao número anterior', async () => {
+  const pedidos = simularApi({
+    'GET /sessao': { corpo: atendente },
+    'GET /ordens/7': { corpo: ordem() },
+    'GET /servicos': { corpo: pagina([]) },
+    'PUT /ordens/7/itens/3': { codigo: 400, corpo: { title: 'Confira os campos.', errors: { quantidade: ['Informe um número inteiro de 1 a 999.'] } } },
+  })
+  const usuario = abrir('/ordens/7')
+  const campo = await screen.findByLabelText('Quantidade de Pastilha')
+  await usuario.clear(campo)
+  await usuario.type(campo, '1000{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Informe um número inteiro de 1 a 999.')
+  expect(campo).toHaveValue('2')
+  expect(pedidos.filter((p) => p.rota.startsWith('PUT'))).toHaveLength(1)
+})

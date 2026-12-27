@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conferência do exercício 11</title>
+    <style>
+      body { max-width: 760px; margin: 24px auto; padding: 0 16px; font: 17px/1.45 system-ui, sans-serif; color: #1b2a30; }
+      h1 { font-size: 1.4rem; margin: 0; }
+      #total { font-size: 1.6rem; font-weight: 700; margin: 6px 0 10px; }
+      ol { margin: 0; padding-left: 28px; }
+      li::marker { color: #5b6b70; }
+      b.ok { color: #17693a; }
+      b.falta { color: #a3261f; }
+      small { display: block; color: #5b6b70; }
+      #area { position: absolute; left: -3000px; width: 1000px; }
+    </style>
+    <script type="module" src="/conferir.tsx"></script>
+  </head>
+  <body>
+    <h1>Conferência do exercício 11</h1>
+    <p id="total" role="status">Conferindo…</p>
+    <ol id="casos"></ol>
+    <div id="area"></div>
+  </body>
+</html>

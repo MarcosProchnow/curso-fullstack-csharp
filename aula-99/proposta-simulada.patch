@@ -1,0 +1,519 @@
+diff --git a/api/Rotas/Pagina.cs b/api/Rotas/Pagina.cs
+index 8003413..1496735 100644
+--- a/api/Rotas/Pagina.cs
++++ b/api/Rotas/Pagina.cs
+@@ -6,7 +6,7 @@ public record Pagina<T>(IReadOnlyList<T> Itens, int Total, int Numero, int Taman
+ 
+ public static class Paginacao
+ {
+-    public const int Padrao = 20, Maximo = 100, UltimaPagina = 1_000_000;
++    public const int Padrao = 20, Maximo = 1000, UltimaPagina = 1_000_000;
+ 
+     public static async Task<Pagina<T>> PaginarAsync<T>(this IQueryable<T> consulta, int pagina, int tamanho) =>
+         new(await consulta.Skip((pagina - 1) * tamanho).Take(tamanho).ToListAsync(), await consulta.CountAsync(), pagina, tamanho);
+diff --git a/oficina-web/src/api.ts b/oficina-web/src/api.ts
+index cd3b175..cb0646a 100644
+--- a/oficina-web/src/api.ts
++++ b/oficina-web/src/api.ts
+@@ -38,3 +38,11 @@ export async function chamar<T>(caminho: string, { metodo = 'GET', corpo, sinal
+ export function mensagemDe(erro: unknown): string {
+   return erro instanceof Error ? erro.message : 'Algo deu errado. Tente de novo em instantes.'
+ }
++
++/** Monta "?busca=ana&pagina=2", sem os valores vazios. */
++export function parametros(valores: Record<string, string | number | boolean | null | undefined>): string {
++  const p = new URLSearchParams()
++  for (const [nome, valor] of Object.entries(valores)) if (valor) p.set(nome, String(valor))
++  const texto = p.toString()
++  return texto ? `?${texto}` : ''
++}
+diff --git a/oficina-web/src/componentes/Basicos.tsx b/oficina-web/src/componentes/Basicos.tsx
+index b6d6ff6..984e8af 100644
+--- a/oficina-web/src/componentes/Basicos.tsx
++++ b/oficina-web/src/componentes/Basicos.tsx
+@@ -66,6 +66,18 @@ export function Situacao<T>({ busca, vazio, children }: {
+   return texto ? <p className="vazio">{texto}</p> : <>{children(busca.dados)}</>
+ }
+ 
++export function Paginacao({ numero, tamanho, total, aoMudar }: { numero: number; tamanho: number; total: number; aoMudar: (pagina: number) => void }) {
++  const paginas = Math.max(1, Math.ceil(total / tamanho))
++  if (paginas === 1) return null
++  return (
++    <nav className="paginacao" aria-label="Páginas">
++      <Botao disabled={numero <= 1} onClick={() => aoMudar(numero - 1)}>Anterior</Botao>
++      <span>Página {numero} de {paginas}</span>
++      <Botao disabled={numero >= paginas} onClick={() => aoMudar(numero + 1)}>Próxima</Botao>
++    </nav>
++  )
++}
++
+ export function Etiqueta({ estado, atrasada }: { estado: Estado; atrasada?: boolean }) {
+   return (
+     <span className="etiquetas">
+diff --git a/oficina-web/src/componentes/Cadastro.tsx b/oficina-web/src/componentes/Cadastro.tsx
+index 5a10f50..963450f 100644
+--- a/oficina-web/src/componentes/Cadastro.tsx
++++ b/oficina-web/src/componentes/Cadastro.tsx
+@@ -1,9 +1,11 @@
+ import { useState } from 'react'
+ import type { ReactNode } from 'react'
+-import { ErroDaApi, chamar, mensagemDe } from '../api.ts'
++import { useSearchParams } from 'react-router'
++import { ErroDaApi, chamar, mensagemDe, parametros } from '../api.ts'
+ import type { Pagina } from '../tipos.ts'
+ import { useBusca } from '../useBusca.ts'
+-import { Aviso, Botao, Campo, Situacao, Titulo } from './Basicos.tsx'
++import { Aviso, Botao, Campo, Paginacao, Situacao, Titulo } from './Basicos.tsx'
++import { CaixaDeBusca } from './CaixaDeBusca.tsx'
+ 
+ export type Coluna<T> = { titulo: string; valor: (item: T) => ReactNode; numero?: boolean }
+ 
+@@ -22,6 +24,7 @@ type Props<T> = {
+   /** "Novo" ou "Nova", conforme o cadastro. */
+   novo: 'Novo' | 'Nova'
+   caminho: string
++  rotuloDaBusca: string
+   colunas: Coluna<T>[]
+   campos: CampoDoFormulario[]
+   /** Transforma o registro em textos, para preencher o formulário. */
+@@ -33,15 +36,25 @@ type Props<T> = {
+   descrever: (item: T) => string
+ }
+ 
+-/** Lista e formulário. As quatro telas de cadastro usam este componente. */
++/** Lista, busca, páginas e formulário. As quatro telas de cadastro usam este componente. */
+ export function Cadastro<T extends { id: number }>(p: Props<T>) {
+-  const lista = useBusca<Pagina<T>>(p.caminho)
++  const [url, setUrl] = useSearchParams()
++  const busca = url.get('busca') ?? ''
++  const pagina = Number(url.get('pagina')) || 1
++  const lista = useBusca<Pagina<T>>(p.caminho + parametros({ busca, pagina: pagina > 1 ? pagina : null }))
+   const [editando, setEditando] = useState<T | 'novo' | null>(null)
+-  const [excluindo, setExcluindo] = useState<T | null>(null)
+   const [recado, setRecado] = useState<{ tipo: 'certo' | 'erro'; texto: string } | null>(null)
+ 
++  function navegar(mudancas: Record<string, string>) {
++    const nova = new URLSearchParams(url)
++    for (const [nome, valor] of Object.entries(mudancas)) {
++      if (valor) nova.set(nome, valor)
++      else nova.delete(nome)
++    }
++    setUrl(nova)
++  }
++
+   async function excluir(item: T) {
+-    setExcluindo(null)
+     try {
+       await chamar(`${p.caminho}/${item.id}`, { metodo: 'DELETE' })
+       setRecado({ tipo: 'certo', texto: `${p.descrever(item)}: excluído.` })
+@@ -72,7 +85,10 @@ export function Cadastro<T extends { id: number }>(p: Props<T>) {
+           }}
+         />
+       )}
+-      <Situacao busca={lista} vazio={(d) => d.total === 0 && 'Nenhum registro por aqui ainda.'}>
++      <div className="filtros">
++        <CaixaDeBusca key={busca} rotulo={p.rotuloDaBusca} inicial={busca} aoBuscar={(texto) => navegar({ busca: texto, pagina: '' })} />
++      </div>
++      <Situacao busca={lista} vazio={(d) => d.total === 0 && (busca ? `Nada encontrado para "${busca}".` : 'Nenhum registro por aqui ainda.')}>
+         {(d) => (
+           <>
+             <table>
+@@ -87,23 +103,14 @@ export function Cadastro<T extends { id: number }>(p: Props<T>) {
+                   <tr key={item.id}>
+                     {p.colunas.map((c) => <td key={c.titulo} data-rotulo={c.titulo} className={c.numero ? 'numero' : undefined}>{c.valor(item)}</td>)}
+                     <td className="acoes">
+-                      {excluindo?.id === item.id ? (
+-                        <>
+-                          <span>Excluir mesmo?</span>
+-                          <Botao tipo="perigo" onClick={() => excluir(item)}>Sim, excluir</Botao>
+-                          <Botao autoFocus onClick={() => setExcluindo(null)}>Não</Botao>
+-                        </>
+-                      ) : (
+-                        <>
+-                          <Botao tipo="discreto" aria-label={`Editar ${p.descrever(item)}`} onClick={() => { setRecado(null); setEditando(item) }}>Editar</Botao>
+-                          <Botao tipo="discreto" aria-label={`Excluir ${p.descrever(item)}`} onClick={() => setExcluindo(item)}>Excluir</Botao>
+-                        </>
+-                      )}
++                      <Botao tipo="discreto" aria-label={`Editar ${p.descrever(item)}`} onClick={() => { setRecado(null); setEditando(item) }}>Editar</Botao>
++                      <Botao tipo="discreto" aria-label={`Excluir ${p.descrever(item)}`} onClick={() => excluir(item)}>Excluir</Botao>
+                     </td>
+                   </tr>
+                 ))}
+               </tbody>
+             </table>
++            <Paginacao numero={d.numero} tamanho={d.tamanho} total={d.total} aoMudar={(n) => navegar({ pagina: n > 1 ? String(n) : '' })} />
+           </>
+         )}
+       </Situacao>
+diff --git a/oficina-web/src/componentes/CaixaDeBusca.tsx b/oficina-web/src/componentes/CaixaDeBusca.tsx
+new file mode 100644
+index 0000000..c3a5c3e
+--- /dev/null
++++ b/oficina-web/src/componentes/CaixaDeBusca.tsx
+@@ -0,0 +1,19 @@
++import { useState } from 'react'
++import { Botao } from './Basicos.tsx'
++
++export function CaixaDeBusca({ rotulo, inicial = '', aoBuscar }: { rotulo: string; inicial?: string; aoBuscar: (texto: string) => void }) {
++  const [texto, setTexto] = useState(inicial)
++  return (
++    <form
++      className="busca"
++      role="search"
++      onSubmit={(e) => {
++        e.preventDefault()
++        aoBuscar(texto.trim())
++      }}
++    >
++      <input type="search" aria-label={rotulo} placeholder={rotulo} value={texto} onChange={(e) => setTexto(e.target.value)} />
++      <Botao enviar>Buscar</Botao>
++    </form>
++  )
++}
+diff --git a/oficina-web/src/componentes/Escolha.tsx b/oficina-web/src/componentes/Escolha.tsx
+new file mode 100644
+index 0000000..1c8fa90
+--- /dev/null
++++ b/oficina-web/src/componentes/Escolha.tsx
+@@ -0,0 +1,58 @@
++import { useEffect, useState } from 'react'
++import { parametros } from '../api.ts'
++import type { Pagina } from '../tipos.ts'
++import { useBusca } from '../useBusca.ts'
++import { Campo } from './Basicos.tsx'
++
++type Props<T> = {
++  rotulo: string
++  caminho: string
++  descrever: (item: T) => string
++  valor: number | null
++  aoEscolher: (id: number | null) => void
++  erro?: string
++  /** Mostrado enquanto o item já escolhido não aparece na lista, como ao editar. */
++  escolhido?: { id: number; texto: string }
++}
++
++/** Digite para filtrar na API e escolha na lista. Serve para cadastros grandes, só com o teclado. */
++export function Escolha<T extends { id: number }>({ rotulo, caminho, descrever, valor, aoEscolher, erro, escolhido }: Props<T>) {
++  const [texto, setTexto] = useState('')
++  const [busca, setBusca] = useState('')
++  const [guardado, setGuardado] = useState(escolhido)
++
++  useEffect(() => {
++    const espera = setTimeout(() => setBusca(texto.trim()), 300)
++    return () => clearTimeout(espera)
++  }, [texto])
++
++  const { dados, erro: falha, carregando } = useBusca<Pagina<T>>(caminho + parametros({ busca }))
++  const itens = (dados?.itens ?? []).map((i) => ({ id: i.id, texto: descrever(i) }))
++  const foraDaLista = valor !== null && guardado?.id === valor && !itens.some((i) => i.id === valor)
++  const resto = (dados?.total ?? 0) - itens.length
++
++  return (
++    <div className="escolha">
++      <Campo rotulo={`Filtrar ${rotulo.toLowerCase()}`}>
++        {(ligacao) => <input {...ligacao} type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Digite parte do nome" />}
++      </Campo>
++      <Campo rotulo={rotulo} erro={erro ?? falha} dica={resto > 0 ? `Há mais ${resto}. Filtre para encontrar.` : undefined}>
++        {(ligacao) => (
++          <select
++            {...ligacao}
++            value={valor ?? ''}
++            onChange={(e) => {
++              const id = e.target.value ? Number(e.target.value) : null
++              setGuardado(itens.find((i) => i.id === id) ?? guardado)
++              aoEscolher(id)
++            }}
++          >
++            <option value="">{carregando ? 'Carregando…' : itens.length === 0 ? 'Nada encontrado' : 'Escolha'}</option>
++            {foraDaLista && <option value={guardado!.id}>{guardado!.texto}</option>}
++            {itens.map((i) => <option key={i.id} value={i.id}>{i.texto}</option>)}
++          </select>
++        )}
++      </Campo>
++    </div>
++  )
++}
+diff --git a/oficina-web/src/componentes/SelecaoDeCliente.tsx b/oficina-web/src/componentes/SelecaoDeCliente.tsx
+deleted file mode 100644
+index 1bd50b4..0000000
+--- a/oficina-web/src/componentes/SelecaoDeCliente.tsx
++++ /dev/null
+@@ -1,19 +0,0 @@
+-import type { Cliente, Pagina } from '../tipos.ts'
+-import { useBusca } from '../useBusca.ts'
+-import { Campo } from './Basicos.tsx'
+-
+-type Props = { valor: string; aoEscolher: (id: string) => void; erro?: string }
+-
+-export function SelecaoDeCliente({ valor, aoEscolher, erro }: Props) {
+-  const clientes = useBusca<Pagina<Cliente>>('/clientes?tamanho=100')
+-  return (
+-    <Campo rotulo="Cliente" erro={erro ?? clientes.erro}>
+-      {(ligacao) => (
+-        <select {...ligacao} value={valor} onChange={(e) => aoEscolher(e.target.value)}>
+-          <option value="">Escolha</option>
+-          {(clientes.dados?.itens ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+-        </select>
+-      )}
+-    </Campo>
+-  )
+-}
+diff --git a/oficina-web/src/componentes/Tabela.tsx b/oficina-web/src/componentes/Tabela.tsx
+deleted file mode 100644
+index 8b94e3f..0000000
+--- a/oficina-web/src/componentes/Tabela.tsx
++++ /dev/null
+@@ -1,22 +0,0 @@
+-import type { ReactNode } from 'react'
+-
+-export type Coluna<T> = { titulo: string; valor: (item: T) => ReactNode; numero?: boolean }
+-
+-export function Tabela<T extends { id: number }>({ colunas, itens }: { colunas: Coluna<T>[]; itens: T[] }) {
+-  return (
+-    <table>
+-      <thead>
+-        <tr>
+-          {colunas.map((c) => <th key={c.titulo} scope="col" className={c.numero ? 'numero' : undefined}>{c.titulo}</th>)}
+-        </tr>
+-      </thead>
+-      <tbody>
+-        {itens.map((item) => (
+-          <tr key={item.id}>
+-            {colunas.map((c) => <td key={c.titulo} data-rotulo={c.titulo} className={c.numero ? 'numero' : undefined}>{c.valor(item)}</td>)}
+-          </tr>
+-        ))}
+-      </tbody>
+-    </table>
+-  )
+-}
+diff --git a/oficina-web/src/estilo.css b/oficina-web/src/estilo.css
+index 08c94ce..e711886 100644
+--- a/oficina-web/src/estilo.css
++++ b/oficina-web/src/estilo.css
+@@ -59,9 +59,16 @@ input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; accent-
+ label, legend { font-weight: 600; }
+ .campo { display: grid; gap: 4px; align-content: start; min-width: 0; }
+ .campos { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
++.campos .escolha { grid-column: 1 / -1; }
++.escolha { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+ .dica { color: var(--apagado); font-size: 0.9rem; }
+ .erro-do-campo { color: var(--vermelho); font-size: 0.9rem; font-weight: 600; }
+ 
++.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
++.busca { display: flex; gap: 8px; flex: 1 1 320px; max-width: 520px; }
++.marcar { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
++.marcar select { width: auto; }
++
+ table { width: 100%; border-collapse: collapse; background: var(--folha); }
+ main > table { border: 1px solid var(--linha); }
+ th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+@@ -82,6 +89,7 @@ th { font-size: 0.85rem; color: var(--apagado); }
+ .aviso.certo { border-color: var(--verde); color: #155231; background: #eef8f1; }
+ .vazio, .carregando { color: var(--apagado); padding: 20px 0; }
+ .carregando { text-align: center; }
++.paginacao, .mes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+ 
+ /* no celular, cada linha da tabela vira uma ficha com os rótulos ao lado */
+ @media (max-width: 700px) {
+@@ -89,6 +97,7 @@ th { font-size: 0.85rem; color: var(--apagado); }
+   .topo nav { order: 3; flex-basis: 100%; }
+   main { padding: 20px 16px 48px; }
+   .folha { padding: 16px; }
++  .escolha { grid-template-columns: minmax(0, 1fr); }
+   main > table { border: 0; background: none; }
+   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+   tr { display: grid; gap: 6px; background: var(--folha); border: 1px solid var(--linha); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+diff --git a/oficina-web/src/telas/Cadastros.tsx b/oficina-web/src/telas/Cadastros.tsx
+index 3a7dc4e..c0ad905 100644
+--- a/oficina-web/src/telas/Cadastros.tsx
++++ b/oficina-web/src/telas/Cadastros.tsx
+@@ -1,5 +1,5 @@
+ import { Cadastro } from '../componentes/Cadastro.tsx'
+-import { SelecaoDeCliente } from '../componentes/SelecaoDeCliente.tsx'
++import { Escolha } from '../componentes/Escolha.tsx'
+ import { dinheiro, escreverDinheiro, lerDinheiro, lerInteiro, telefone } from '../formatos.ts'
+ import type { Cliente, Peca, Servico, Veiculo } from '../tipos.ts'
+ 
+@@ -10,6 +10,7 @@ export function Clientes() {
+       singular="cliente"
+       novo="Novo"
+       caminho="/clientes"
++      rotuloDaBusca="Buscar por nome"
+       descrever={(c) => c.nome}
+       colunas={[
+         { titulo: 'Nome', valor: (c) => c.nome },
+@@ -34,6 +35,7 @@ export function Veiculos() {
+       singular="veículo"
+       novo="Novo"
+       caminho="/veiculos"
++      rotuloDaBusca="Buscar por placa, modelo ou cliente"
+       descrever={(v) => `${v.modelo} ${v.placa}`}
+       colunas={[
+         { titulo: 'Placa', valor: (v) => <strong className="placa">{v.placa}</strong> },
+@@ -49,7 +51,17 @@ export function Veiculos() {
+       ]}
+       paraFormulario={(v) => ({ clienteId: String(v.clienteId), placa: v.placa, marca: v.marca, modelo: v.modelo, ano: String(v.ano) })}
+       paraApi={(v) => ({ clienteId: v.clienteId ? Number(v.clienteId) : null, placa: v.placa, marca: v.marca, modelo: v.modelo, ano: lerInteiro(v.ano ?? '') })}
+-      extra={(valores, mudar, erros) => <SelecaoDeCliente valor={valores.clienteId ?? ''} aoEscolher={(id) => mudar('clienteId', id)} erro={erros.clienteId} />}
++      extra={(valores, mudar, erros, item) => (
++        <Escolha<Cliente>
++          rotulo="Cliente"
++          caminho="/clientes"
++          descrever={(c) => c.nome}
++          valor={valores.clienteId ? Number(valores.clienteId) : null}
++          aoEscolher={(id) => mudar('clienteId', id ? String(id) : '')}
++          erro={erros.clienteId}
++          escolhido={item ? { id: item.clienteId, texto: item.cliente } : undefined}
++        />
++      )}
+     />
+   )
+ }
+@@ -61,6 +73,7 @@ export function Servicos() {
+       singular="serviço"
+       novo="Novo"
+       caminho="/servicos"
++      rotuloDaBusca="Buscar por nome"
+       descrever={(s) => s.nome}
+       colunas={[
+         { titulo: 'Serviço', valor: (s) => s.nome },
+@@ -83,6 +96,7 @@ export function Pecas() {
+       singular="peça"
+       novo="Nova"
+       caminho="/pecas"
++      rotuloDaBusca="Buscar por nome ou código"
+       descrever={(p) => p.nome}
+       colunas={[
+         { titulo: 'Código', valor: (p) => p.codigo },
+diff --git a/oficina-web/src/telas/Ordens.tsx b/oficina-web/src/telas/Ordens.tsx
+index 4dbf53a..7faaf09 100644
+--- a/oficina-web/src/telas/Ordens.tsx
++++ b/oficina-web/src/telas/Ordens.tsx
+@@ -1,25 +1,71 @@
+-import { Etiqueta, Situacao, Titulo } from '../componentes/Basicos.tsx'
+-import { Tabela } from '../componentes/Tabela.tsx'
+-import type { Coluna } from '../componentes/Tabela.tsx'
+-import { data, numeroDaOrdem } from '../formatos.ts'
+-import type { OrdemNaLista, Pagina } from '../tipos.ts'
++import { useSearchParams } from 'react-router'
++import { parametros } from '../api.ts'
++import { Etiqueta, Paginacao, Situacao, Titulo } from '../componentes/Basicos.tsx'
++import { CaixaDeBusca } from '../componentes/CaixaDeBusca.tsx'
++import { data, nomeDoEstado, numeroDaOrdem } from '../formatos.ts'
++import type { Estado, OrdemNaLista, Pagina } from '../tipos.ts'
+ import { useBusca } from '../useBusca.ts'
+ 
+-const colunas: Coluna<OrdemNaLista>[] = [
+-  { titulo: 'Ordem', valor: (o) => numeroDaOrdem(o.id) },
+-  { titulo: 'Situação', valor: (o) => <Etiqueta estado={o.estado} atrasada={o.atrasada} /> },
+-  { titulo: 'Cliente', valor: (o) => o.cliente },
+-  { titulo: 'Veículo', valor: (o) => `${o.modelo} ${o.placa}` },
+-  { titulo: 'Entrega prevista', valor: (o) => data(o.previsaoEntrega) },
+-]
+-
+ export function Ordens() {
+-  const ordens = useBusca<Pagina<OrdemNaLista>>('/ordens')
++  // os filtros ficam no endereço: voltar e recarregar não perdem a busca
++  const [url, setUrl] = useSearchParams()
++  const filtro = (nome: string) => url.get(nome) ?? ''
++  const lista = useBusca<Pagina<OrdemNaLista>>('/ordens' + parametros(Object.fromEntries(url)))
++
++  function mudar(mudancas: Record<string, string>) {
++    const nova = new URLSearchParams(url)
++    nova.delete('pagina')
++    for (const [nome, valor] of Object.entries(mudancas)) {
++      if (valor) nova.set(nome, valor)
++      else nova.delete(nome)
++    }
++    setUrl(nova)
++  }
++
+   return (
+     <>
+       <Titulo texto="Ordens de serviço" />
+-      <Situacao busca={ordens} vazio={(d) => d.total === 0 && 'Nenhuma ordem ainda.'}>
+-        {(d) => <Tabela colunas={colunas} itens={d.itens} />}
++      <div className="filtros">
++        <CaixaDeBusca key={filtro('busca')} rotulo="Buscar por número, placa ou cliente" inicial={filtro('busca')} aoBuscar={(busca) => mudar({ busca })} />
++        <label className="marcar">
++          Estado
++          <select value={filtro('estado')} onChange={(e) => mudar({ estado: e.target.value })}>
++            <option value="">Todos</option>
++            {(Object.keys(nomeDoEstado) as Estado[]).map((e) => <option key={e} value={e}>{nomeDoEstado[e]}</option>)}
++          </select>
++        </label>
++        <label className="marcar">
++          <input type="checkbox" checked={filtro('atrasadas') === 'true'} onChange={(e) => mudar({ atrasadas: e.target.checked ? 'true' : '' })} /> Só atrasadas
++        </label>
++      </div>
++      <Situacao busca={lista} vazio={(d) => d.total === 0 && (url.size > 0 ? 'Nenhuma ordem com estes filtros.' : 'Nenhuma ordem ainda.')}>
++        {(d) => (
++          <>
++            <table>
++              <thead>
++                <tr>
++                  <th scope="col">Ordem</th>
++                  <th scope="col">Situação</th>
++                  <th scope="col">Cliente</th>
++                  <th scope="col">Veículo</th>
++                  <th scope="col">Entrega prevista</th>
++                </tr>
++              </thead>
++              <tbody>
++                {d.itens.map((o) => (
++                  <tr key={o.id}>
++                    <td data-rotulo="Ordem">{numeroDaOrdem(o.id)}</td>
++                    <td data-rotulo="Situação"><Etiqueta estado={o.estado} atrasada={o.atrasada} /></td>
++                    <td data-rotulo="Cliente">{o.cliente}</td>
++                    <td data-rotulo="Veículo">{o.modelo} <span className="placa">{o.placa}</span></td>
++                    <td data-rotulo="Entrega prevista">{data(o.previsaoEntrega)}</td>
++                  </tr>
++                ))}
++              </tbody>
++            </table>
++            <Paginacao numero={d.numero} tamanho={d.tamanho} total={d.total} aoMudar={(n) => mudar({ pagina: n > 1 ? String(n) : '' })} />
++          </>
++        )}
+       </Situacao>
+     </>
+   )
+diff --git a/oficina-web/src/telas.test.tsx b/oficina-web/src/telas.test.tsx
+index 9bec2e2..26560c1 100644
+--- a/oficina-web/src/telas.test.tsx
++++ b/oficina-web/src/telas.test.tsx
+@@ -15,6 +15,16 @@ test('lista passa por carregando, erro, tentar de novo e vazia', async () => {
+   expect(await screen.findByText('Nenhum registro por aqui ainda.')).toBeInTheDocument()
+ })
+ 
++test('busca e páginas chegam à API', async () => {
++  const pedidos = simularApi({ 'GET /clientes': (_, busca) => ({ corpo: pagina([ana], 45, busca.includes('pagina=2') ? 2 : 1) }) })
++  const usuario = abrir('/clientes')
++  await usuario.type(await screen.findByRole('searchbox', { name: 'Buscar por nome' }), 'ana{Enter}')
++  await waitFor(() => expect(pedidos.at(-1)!.rota).toBe('GET /clientes?busca=ana'))
++  await usuario.click(await screen.findByRole('button', { name: 'Próxima' }))
++  expect(await screen.findByText('Página 2 de 3')).toBeInTheDocument()
++  expect(pedidos.at(-1)!.rota).toContain('pagina=2')
++})
++
+ test('erro da API aparece ligado ao campo, e o cadastro funciona só com o teclado', async () => {
+   let certo = false
+   const pedidos = simularApi({
+@@ -37,15 +47,13 @@ test('erro da API aparece ligado ao campo, e o cadastro funciona só com o tecla
+   expect(pedidos.filter((p) => p.rota === 'POST /clientes').at(-1)!.corpo).toMatchObject({ nome: 'Ana Exemplo', telefone: '11900000001' })
+ })
+ 
+-test('excluir pede confirmação e mostra a recusa da API', async () => {
+-  const pedidos = simularApi({
++test('excluir mostra a recusa da API', async () => {
++  simularApi({
+     'GET /clientes': { corpo: pagina([ana]) },
+     'DELETE /clientes/1': { codigo: 409, corpo: { title: 'Este cliente tem veículo cadastrado e não pode ser excluído.' } },
+   })
+   const usuario = abrir('/clientes')
+   await usuario.click(await screen.findByRole('button', { name: 'Excluir Ana Exemplo' }))
+-  expect(pedidos.some((p) => p.rota.startsWith('DELETE'))).toBe(false)
+-  await usuario.click(screen.getByRole('button', { name: 'Sim, excluir' }))
+   expect(await screen.findByRole('alert')).toHaveTextContent('tem veículo cadastrado')
+   expect(screen.getByText('Ana Exemplo')).toBeInTheDocument()
+ })
